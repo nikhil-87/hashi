@@ -1,0 +1,24 @@
+{
+  "name": "hashi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Hashi - Bridging Talent and Opportunity Through Network Intelligence",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "dev:web": "npm run dev --workspace @hashi/web",
+    "dev:api": "npm run start:dev --workspace @hashi/api",
+    "start:api": "npm run start --workspace @hashi/api",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "build:shared": "npm run build --workspace @hashi/shared-types && npm run build --workspace @hashi/scoring-core"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}

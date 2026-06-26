@@ -1,0 +1,46 @@
+# Render Blueprint for the Hashi API (free tier).
+# Deploy: connect this repo in Render, it auto-detects render.yaml.
+# Persistence defaults to in-memory; set DATABASE_URL + PERSISTENCE=prisma to
+# use Neon Postgres. AI/storage are optional and swappable via env.
+
+services:
+  - type: web
+    name: hashi-api
+    runtime: node
+    plan: free
+    rootDir: .
+    buildCommand: npm install && npm run build:shared && npm run build --workspace @hashi/api
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: 10000
+      - key: PERSISTENCE
+        value: memory
+      - key: AI_PROVIDER
+        value: null
+      - key: RESUME_PARSER
+        value: local
+      - key: RUN_WORKERS_INLINE
+        value: true
+      - key: WEB_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      # Optional — set to enable production persistence and AI:
+      # - key: DATABASE_URL
+      #   sync: false
+      # - key: DIRECT_URL
+      #   sync: false
+      # - key: GEMINI_API_KEY
+      #   sync: false
+      # - key: CLOUDINARY_CLOUD_NAME
+      #   sync: false
+      # - key: CLOUDINARY_API_KEY
+      #   sync: false
+      # - key: CLOUDINARY_API_SECRET
+      #   sync: false

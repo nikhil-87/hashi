@@ -1,0 +1,220 @@
+// Hashi production schema. The app runs on in-memory adapters by default for
+// zero-infra demos; set PERSISTENCE=prisma to use this Postgres-backed store.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+
+  profile      Profile?
+  resumes      Resume[]
+  connections  Connection[]
+  targets      ReferralTarget[]
+  jobs         Job[]
+  feedItems    FeedItem[]
+  packages     OutreachPackage[]
+  refreshTokens RefreshToken[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Profile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  headline       String?
+  location       String?
+  currentCompany String?
+  currentTitle   String?
+  skills         String[]
+  schools        String[]
+}
+
+model Resume {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fileUrl    String
+  fileName   String
+  status     String   @default("uploaded")
+  structured Json?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Company {
+  id       String   @id @default(cuid())
+  name     String   @unique
+  domain   String?
+  industry String?
+  logoUrl  String?
+
+  people  Person[]
+  targets ReferralTarget[]
+  jobs    Job[]
+}
+
+// A node in the connection graph (a person the user knows or can reach).
+model Person {
+  id              String   @id @default(cuid())
+  fullName        String
+  headline        String?
+  currentTitle    String?
+  seniority       String?
+  companyId       String?
+  company         Company? @relation(fields: [companyId], references: [id])
+  previousCompanies String[]
+  schools         String[]
+  degrees         String[]
+  skills          String[]
+  location        String?
+  profileUrl      String?
+
+  connections Connection[]
+  pathEdges   PathEdge[]
+
+  @@index([companyId])
+}
+
+// An edge from a User to a Person, annotated with strength and source.
+model Connection {
+  id                   String   @id @default(cuid())
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  personId             String
+  person               Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  source               String
+  relationshipStrength Float    @default(0.5)
+  activityScore        Float    @default(0.5)
+  lastInteractionAt    DateTime?
+  tags                 String[]
+  createdAt            DateTime @default(now())
+
+  @@unique([userId, personId])
+  @@index([userId])
+}
+
+model ReferralTarget {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id])
+  role      String
+  createdAt DateTime @default(now())
+
+  paths     ReferralPath[]
+  snapshots ScoreSnapshot[]
+
+  @@index([userId])
+}
+
+model ReferralPath {
+  id        String   @id @default(cuid())
+  targetId  String
+  target    ReferralTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  score     Float
+  reasons   Json
+  hops      Int
+  createdAt DateTime @default(now())
+
+  edges PathEdge[]
+
+  @@index([targetId])
+}
+
+model PathEdge {
+  id       String   @id @default(cuid())
+  pathId   String
+  path     ReferralPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  personId String
+  person   Person   @relation(fields: [personId], references: [id])
+  position Int
+
+  @@index([pathId])
+}
+
+model Job {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title           String
+  companyId       String?
+  company         Company? @relation(fields: [companyId], references: [id])
+  seniority       String?
+  requiredSkills  String[]
+  preferredSkills String[]
+  techStack       String[]
+  minYearsExperience Int?
+  industry        String?
+  rawDescription  String?
+  createdAt       DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Explainable score record enabling "improved 71 -> 88" feed cards.
+model ScoreSnapshot {
+  id        String   @id @default(cuid())
+  targetId  String
+  target    ReferralTarget @relation(fields: [targetId], references: [id], onDelete: Cascade)
+  kind      String
+  value     Float
+  reasons   Json
+  createdAt DateTime @default(now())
+
+  @@index([targetId])
+}
+
+model FeedItem {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String
+  title       String
+  insight     String
+  reason      String?
+  oldScore    Float?
+  newScore    Float?
+  subjectName String?
+  subjectScore Float?
+  actions     Json
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+}
+
+model OutreachPackage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status    String   @default("processing")
+  payload   Json
+  isFallback Boolean @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
